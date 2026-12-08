@@ -335,6 +335,7 @@
       rapor: IS_PREVIEW ? [...PREVIEW_DATA.rapor] : [],
       filterKelas: 'Semua',
       searchSiswa: '',
+      selectedSiswaIds: [],
       selectedSiswaId: '',
       printPaper: 'paper-a4',
       printMode: 'single',
@@ -513,6 +514,7 @@
     async function removeSiswa(id) {
       if (IS_PREVIEW) {
         state.siswa = state.siswa.filter(s => s.id !== id);
+        state.selectedSiswaIds = state.selectedSiswaIds.filter(sid => sid !== id);
         showToast('Data siswa dihapus (Mode Preview)');
         render();
         return;
@@ -520,11 +522,112 @@
       try {
         await deleteDoc(doc(db, 'siswa', id));
         state.siswa = state.siswa.filter(s => s.id !== id);
+        state.selectedSiswaIds = state.selectedSiswaIds.filter(sid => sid !== id);
         showToast('Data siswa berhasil dihapus!');
         render();
       } catch (err) {
         showToast('Gagal menghapus siswa: ' + err.message, 'error');
       }
+    }
+
+    function getNextClassInfo(currentClass) {
+      const clean = (currentClass || '').trim();
+      const map = {
+        'Kelas I': { kelas: 'Kelas II', fase: 'Fase A' },
+        'Kelas 1': { kelas: 'Kelas 2', fase: 'Fase A' },
+        'Kelas II': { kelas: 'Kelas III', fase: 'Fase B' },
+        'Kelas 2': { kelas: 'Kelas 3', fase: 'Fase B' },
+        'Kelas III': { kelas: 'Kelas IV', fase: 'Fase B' },
+        'Kelas 3': { kelas: 'Kelas 4', fase: 'Fase B' },
+        'Kelas IV': { kelas: 'Kelas V', fase: 'Fase C' },
+        'Kelas 4': { kelas: 'Kelas 5', fase: 'Fase C' },
+        'Kelas V': { kelas: 'Kelas VI', fase: 'Fase C' },
+        'Kelas 5': { kelas: 'Kelas 6', fase: 'Fase C' },
+        'Kelas VI': { kelas: 'Lulus / Alumni', fase: 'Lulus' },
+        'Kelas 6': { kelas: 'Lulus / Alumni', fase: 'Lulus' }
+      };
+      return map[clean] || null;
+    }
+
+    async function bulkNaikKelasSiswa(ids, mode, customKelas = '', customFase = '') {
+      if (!ids || !ids.length) return;
+      let updatedCount = 0;
+      for (const id of ids) {
+        const s = state.siswa.find(item => item.id === id);
+        if (!s) continue;
+        let nextKelas = s.kelas;
+        let nextFase = s.fase || '';
+        if (mode === 'auto') {
+          const next = getNextClassInfo(s.kelas);
+          if (next) {
+            nextKelas = next.kelas;
+            nextFase = next.fase;
+          } else {
+            continue;
+          }
+        } else {
+          nextKelas = customKelas || s.kelas;
+          nextFase = customFase !== '' ? customFase : (s.fase || '');
+        }
+
+        if (IS_PREVIEW) {
+          const idx = state.siswa.findIndex(item => item.id === id);
+          if (idx > -1) state.siswa[idx] = { ...state.siswa[idx], kelas: nextKelas, fase: nextFase };
+        } else {
+          await updateDoc(doc(db, 'siswa', id), { kelas: nextKelas, fase: nextFase });
+          const idx = state.siswa.findIndex(item => item.id === id);
+          if (idx > -1) state.siswa[idx] = { ...state.siswa[idx], kelas: nextKelas, fase: nextFase };
+        }
+        updatedCount++;
+      }
+      state.selectedSiswaIds = [];
+      state.modalOpen = null;
+      showToast(`Berhasil menaikkan kelas ${updatedCount} peserta didik!`);
+      render();
+    }
+
+    async function bulkEditSiswa(ids, updates) {
+      if (!ids || !ids.length) return;
+      let count = 0;
+      for (const id of ids) {
+        const s = state.siswa.find(item => item.id === id);
+        if (!s) continue;
+        const payload = {};
+        if (updates.kelas) payload.kelas = updates.kelas;
+        if (updates.fase) payload.fase = updates.fase;
+        if (updates.password) payload.password = updates.password;
+        if (Object.keys(payload).length === 0) continue;
+
+        if (IS_PREVIEW) {
+          const idx = state.siswa.findIndex(item => item.id === id);
+          if (idx > -1) state.siswa[idx] = { ...state.siswa[idx], ...payload };
+        } else {
+          await updateDoc(doc(db, 'siswa', id), payload);
+          const idx = state.siswa.findIndex(item => item.id === id);
+          if (idx > -1) state.siswa[idx] = { ...state.siswa[idx], ...payload };
+        }
+        count++;
+      }
+      state.selectedSiswaIds = [];
+      state.modalOpen = null;
+      showToast(`Berhasil memperbarui massal ${count} peserta didik!`);
+      render();
+    }
+
+    async function bulkDeleteSiswa(ids) {
+      if (!ids || !ids.length) return;
+      let count = 0;
+      for (const id of ids) {
+        if (!IS_PREVIEW) {
+          await deleteDoc(doc(db, 'siswa', id));
+        }
+        state.siswa = state.siswa.filter(s => s.id !== id);
+        count++;
+      }
+      state.selectedSiswaIds = [];
+      state.modalOpen = null;
+      showToast(`Berhasil menghapus ${count} data peserta didik!`);
+      render();
     }
 
     async function saveWali(payload, id = null) {
@@ -567,7 +670,7 @@
       try {
         await deleteDoc(doc(db, 'wali_kelas', id));
         state.wali = state.wali.filter(w => w.id !== id);
-        showToast('Wali Kelas berhasil dihapus!');
+        showToast('Data Wali Kelas berhasil dihapus!');
         render();
       } catch (err) {
         showToast('Gagal menghapus Wali Kelas: ' + err.message, 'error');
@@ -583,7 +686,7 @@
           state.aspek.push({ id: 'asp_' + Date.now(), aktif: true, ...payload });
         }
         state.aspek.sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
-        showToast('Aspek penilaian disimpan (Mode Preview)');
+        showToast('Aspek penilaian diperbarui (Mode Preview)');
         state.modalOpen = null;
         state.quickAspekKat = null;
         render();
@@ -593,7 +696,7 @@
         if (id) {
           await updateDoc(doc(db, 'aspek_penilaian', id), payload);
           const idx = state.aspek.findIndex(a => a.id === id);
-          if (idx > -1) state.aspek[idx] = { id, ...payload };
+          if (idx > -1) state.aspek[idx] = { id, aktif: true, ...payload };
         } else {
           const ref = await addDoc(collection(db, 'aspek_penilaian'), { aktif: true, ...payload });
           state.aspek.push({ id: ref.id, aktif: true, ...payload });
@@ -611,14 +714,14 @@
     async function removeAspek(id) {
       if (IS_PREVIEW) {
         state.aspek = state.aspek.filter(a => a.id !== id);
-        showToast('Aspek dihapus (Mode Preview)');
+        showToast('Aspek penilaian dihapus (Mode Preview)');
         render();
         return;
       }
       try {
         await deleteDoc(doc(db, 'aspek_penilaian', id));
         state.aspek = state.aspek.filter(a => a.id !== id);
-        showToast('Aspek penilaian dihapus!');
+        showToast('Aspek penilaian berhasil dihapus!');
         render();
       } catch (err) {
         showToast('Gagal menghapus aspek: ' + err.message, 'error');
@@ -627,162 +730,136 @@
 
     async function saveRaporSiswa(raporPayload) {
       const docId = getRaporDocId(raporPayload.siswa_id);
-      const finalData = {
+      const fullData = {
         ...raporPayload,
-        id: docId,
         tahun_pelajaran: state.school.tahun_pelajaran,
         semester: state.school.semester,
         updated_at: new Date().toISOString()
       };
-
       if (IS_PREVIEW) {
-        const idx = state.rapor.findIndex(r => r.id === docId);
-        if (idx > -1) state.rapor[idx] = finalData;
-        else state.rapor.push(finalData);
-        showToast('Nilai e-Rapor berhasil disimpan (Mode Preview)!');
+        const idx = state.rapor.findIndex(r => r.id === docId || (r.siswa_id === raporPayload.siswa_id && r.tahun_pelajaran === state.school.tahun_pelajaran && r.semester === state.school.semester));
+        if (idx > -1) state.rapor[idx] = { id: docId, ...fullData };
+        else state.rapor.push({ id: docId, ...fullData });
+        showToast('Nilai e-Rapor berhasil disimpan (Mode Preview)');
         render();
         return;
       }
-
       try {
-        await setDoc(doc(db, 'rapor_nilai', docId), finalData, { merge: true });
-        const idx = state.rapor.findIndex(r => r.id === docId);
-        if (idx > -1) state.rapor[idx] = finalData;
-        else state.rapor.push(finalData);
+        await setDoc(doc(db, 'rapor_nilai', docId), fullData, { merge: true });
+        const idx = state.rapor.findIndex(r => r.id === docId || (r.siswa_id === raporPayload.siswa_id && r.tahun_pelajaran === state.school.tahun_pelajaran && r.semester === state.school.semester));
+        if (idx > -1) state.rapor[idx] = { id: docId, ...fullData };
+        else state.rapor.push({ id: docId, ...fullData });
         showToast('Nilai e-Rapor berhasil disimpan ke Firebase!');
         render();
       } catch (err) {
-        showToast('Gagal menyimpan nilai rapor: ' + err.message, 'error');
+        showToast('Gagal menyimpan nilai: ' + err.message, 'error');
       }
     }
 
     // =========================================================================
-    // 8. HYBRID AUTHENTICATION HANDLERS
+    // 8. AUTHENTICATION HANDLERS (HYBRID: FIREBASE AUTH ADMIN + FIRESTORE USER)
     // =========================================================================
     async function handleAdminLogin(email, password) {
       if (IS_PREVIEW) {
         if (email === 'admin@sekolah.sch.id' && password === 'admin123') {
           state.user = { role: 'admin', name: 'Administrator Sekolah', email };
-          state.selectedSiswaId = state.siswa[0]?.id || '';
-          showToast('Selamat datang, Admin Sekolah!');
+          state.activeMenu = 'dashboard';
+          showToast('Berhasil masuk sebagai Admin (Mode Preview)');
           render();
         } else {
-          showToast('Email atau Password demo salah! Gunakan akun demo yang tertera.', 'error');
+          showToast('Akun demo Admin: admin@sekolah.sch.id / admin123', 'error');
         }
         return;
       }
-
+      state.loading = true;
+      render();
       try {
-        state.loading = true;
-        render();
         const cred = await signInWithEmailAndPassword(auth, email, password);
-        state.user = { role: 'admin', name: 'Administrator Sekolah', email: cred.user.email };
+        state.user = { role: 'admin', name: cred.user.email, email: cred.user.email };
+        state.activeMenu = 'dashboard';
         await loadAllDataFromFirestore();
         showToast('Login Admin berhasil!');
       } catch (err) {
         state.loading = false;
-        showToast('Login Admin gagal: ' + err.message, 'error');
         render();
+        showToast('Login Admin gagal: ' + err.message, 'error');
       }
     }
 
-    async function handleUserLogin(usernameOrNisn, password) {
+    async function handleUserLogin(username, password) {
       if (IS_PREVIEW) {
-        const waliMatch = state.wali.find(w => w.username === usernameOrNisn && w.password === password);
+        const waliMatch = state.wali.find(w => w.username === username && w.password === password);
         if (waliMatch) {
-          state.user = {
-            role: 'wali',
-            name: waliMatch.nama,
-            nip: waliMatch.nip,
-            kelas: waliMatch.kelas,
-            fase: waliMatch.fase
-          };
-          const kelasSiswa = state.siswa.filter(s => s.kelas === waliMatch.kelas);
-          state.selectedSiswaId = kelasSiswa[0]?.id || '';
-          showToast(`Selamat datang, ${waliMatch.nama} (${waliMatch.kelas})`);
+          state.user = { role: 'wali', name: waliMatch.nama, kelas: waliMatch.kelas, waliId: waliMatch.id };
+          state.activeMenu = 'dashboard';
+          showToast(`Selamat datang, ${waliMatch.nama}`);
           render();
           return;
         }
-        const siswaMatch = state.siswa.find(s => (s.nisn === usernameOrNisn || s.nis === usernameOrNisn) && s.password === password);
+        const siswaMatch = state.siswa.find(s => (s.nisn === username || s.nis === username) && s.password === password);
         if (siswaMatch) {
-          state.user = {
-            role: 'siswa',
-            name: siswaMatch.nama,
-            kelas: siswaMatch.kelas,
-            siswaId: siswaMatch.id
-          };
+          state.user = { role: 'siswa', name: siswaMatch.nama, siswaId: siswaMatch.id, kelas: siswaMatch.kelas };
           state.selectedSiswaId = siswaMatch.id;
           state.activeMenu = 'cetak';
-          showToast(`Selamat datang, Ananda ${siswaMatch.nama}`);
+          showToast(`Selamat datang, ${siswaMatch.nama}`);
           render();
           return;
         }
-        showToast('Username/NISN atau Password salah!', 'error');
+        showToast('Username/NISN atau password tidak cocok!', 'error');
         return;
       }
 
+      state.loading = true;
+      render();
       try {
-        state.loading = true;
-        render();
-
-        const qWali = query(
-          collection(db, 'wali_kelas'),
-          where('username', '==', usernameOrNisn),
-          where('password', '==', password)
-        );
+        const qWali = query(collection(db, 'wali_kelas'), where('username', '==', username), where('password', '==', password));
         const waliSnap = await getDocs(qWali);
         if (!waliSnap.empty) {
-          const wData = waliSnap.docs[0].data();
-          state.user = {
-            role: 'wali',
-            name: wData.nama,
-            nip: wData.nip || '-',
-            kelas: wData.kelas,
-            fase: wData.fase || ''
-          };
+          const wDoc = waliSnap.docs[0];
+          const wData = wDoc.data();
+          state.user = { role: 'wali', name: wData.nama, kelas: wData.kelas, waliId: wDoc.id };
+          state.activeMenu = 'dashboard';
           await loadAllDataFromFirestore();
-          showToast(`Selamat datang, ${wData.nama}!`);
+          showToast(`Selamat datang, ${wData.nama}`);
           return;
         }
 
-        const qSiswa = query(
-          collection(db, 'siswa'),
-          where('nisn', '==', usernameOrNisn),
-          where('password', '==', password)
-        );
-        const siswaSnap = await getDocs(qSiswa);
+        const qSiswaNisn = query(collection(db, 'siswa'), where('nisn', '==', username), where('password', '==', password));
+        const siswaSnap = await getDocs(qSiswaNisn);
         if (!siswaSnap.empty) {
           const sDoc = siswaSnap.docs[0];
           const sData = sDoc.data();
-          state.user = {
-            role: 'siswa',
-            name: sData.nama,
-            kelas: sData.kelas,
-            siswaId: sDoc.id
-          };
+          state.user = { role: 'siswa', name: sData.nama, siswaId: sDoc.id, kelas: sData.kelas };
           state.selectedSiswaId = sDoc.id;
           state.activeMenu = 'cetak';
           await loadAllDataFromFirestore();
-          showToast(`Selamat datang, ${sData.nama}!`);
+          showToast(`Selamat datang, ${sData.nama}`);
           return;
         }
 
         state.loading = false;
-        showToast('Username/NISN atau Password tidak ditemukan di database.', 'error');
         render();
+        showToast('Username/NISN atau password tidak ditemukan.', 'error');
       } catch (err) {
         state.loading = false;
-        showToast('Gagal memvalidasi akun: ' + err.message, 'error');
         render();
+        showToast('Gagal memverifikasi pengguna: ' + err.message, 'error');
       }
     }
 
     async function handleLogout() {
-      if (!IS_PREVIEW && auth && auth.currentUser) {
-        await signOut(auth);
+      if (!IS_PREVIEW && auth && state.user?.role === 'admin') {
+        await signOut(auth).catch(() => {});
       }
       state.user = null;
       state.activeMenu = 'dashboard';
+      state.selectedSiswaIds = [];
+      if (!IS_PREVIEW) {
+        state.siswa = [];
+        state.rapor = [];
+        state.wali = [];
+        state.aspek = [];
+      }
       render();
     }
 
@@ -1581,12 +1658,15 @@
     function renderSiswaModule() {
       const list = getFilteredSiswa();
       const classes = getUniqueClasses();
+      const validSelected = state.selectedSiswaIds.filter(id => list.some(s => s.id === id));
+      const allChecked = list.length > 0 && validSelected.length === list.length;
+
       return `
         <div class="space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-extrabold text-slate-900">Data Peserta Didik</h2>
-              <p class="text-xs text-slate-500">Kelola biodata siswa, nama orang tua untuk tanda tangan rapor, serta akun login siswa.</p>
+              <p class="text-xs text-slate-500">Kelola biodata siswa, naik kelas, edit/hapus massal, serta akun login siswa.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="window.__downloadTemplateSiswa()" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center gap-1.5">
@@ -1596,11 +1676,38 @@
                 <i data-lucide="upload" class="w-4 h-4"></i> Impor Excel
                 <input type="file" accept=".xlsx,.xls" onchange="window.__importSiswaExcel(event)" class="hidden" />
               </label>
+              <button onclick="window.__openModal('naik_kelas', null)" class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold hover:bg-amber-100 flex items-center gap-1.5 transition-colors">
+                <i data-lucide="trending-up" class="w-4 h-4 text-amber-600"></i> Naik Kelas
+              </button>
               <button onclick="window.__openModal('siswa', null)" class="px-4 py-2.5 rounded-xl glass-red-card text-white text-xs font-bold flex items-center gap-1.5">
                 <i data-lucide="plus" class="w-4 h-4"></i> Tambah Siswa
               </button>
             </div>
           </div>
+
+          <!-- Bulk Action Bar (Muncul saat ada siswa dicentang) -->
+          ${validSelected.length > 0 ? `
+            <div class="glass-panel rounded-2xl p-3.5 bg-rose-50/90 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-extrabold">${validSelected.length} Siswa Dipilih</span>
+                <button type="button" onclick="window.__clearSelectSiswa()" class="text-xs font-bold text-slate-600 hover:text-slate-900 underline">Batal Pilih</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="window.__openModal('naik_kelas', null)"
+                  class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
+                  <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Naik Kelas (${validSelected.length})
+                </button>
+                <button type="button" onclick="window.__openModal('bulk_edit_siswa', null)"
+                  class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Massal (${validSelected.length})
+                </button>
+                <button type="button" onclick="window.__openModal('bulk_delete_siswa', null)"
+                  class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Massal (${validSelected.length})
+                </button>
+              </div>
+            </div>
+          ` : ''}
 
           <!-- Filter & Search -->
           <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
@@ -1625,7 +1732,12 @@
               <table class="w-full text-left border-collapse text-sm">
                 <thead class="bg-rose-50/70 border-b border-rose-100 text-xs font-bold text-rose-900 uppercase">
                   <tr>
-                    <th class="py-3.5 px-4">No</th>
+                    <th class="py-3.5 px-4 w-10">
+                      <input type="checkbox" ${allChecked ? 'checked' : ''} onchange="window.__toggleAllSiswa(this.checked)"
+                        title="Pilih Semua Siswa di Tampilan Ini"
+                        class="w-4 h-4 rounded border-rose-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+                    </th>
+                    <th class="py-3.5 px-3">No</th>
                     <th class="py-3.5 px-4">Nama Peserta Didik</th>
                     <th class="py-3.5 px-4">NIS / NISN</th>
                     <th class="py-3.5 px-4">Kelas / Fase</th>
@@ -1634,12 +1746,21 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${list.length ? list.map((s, i) => `
-                    <tr class="hover:bg-rose-50/30">
-                      <td class="py-3 px-4 text-slate-500 font-semibold">${i + 1}</td>
+                  ${list.length ? list.map((s, i) => {
+                    const isChecked = validSelected.includes(s.id);
+                    return `
+                    <tr class="hover:bg-rose-50/30 ${isChecked ? 'bg-rose-50/50' : ''}">
+                      <td class="py-3 px-4">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.__toggleSelectSiswa('${s.id}', this.checked)"
+                          class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+                      </td>
+                      <td class="py-3 px-3 text-slate-500 font-semibold">${i + 1}</td>
                       <td class="py-3 px-4 font-bold text-slate-900">${s.nama}</td>
                       <td class="py-3 px-4 text-xs text-slate-600">${s.nis || '-'} / ${s.nisn || '-'}</td>
-                      <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">${s.kelas}</span></td>
+                      <td class="py-3 px-4">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">${s.kelas}</span>
+                        ${s.fase ? `<span class="ml-1 text-[11px] text-slate-400 font-medium">${s.fase}</span>` : ''}
+                      </td>
                       <td class="py-3 px-4 text-xs font-semibold text-slate-700">${s.nama_ortu || '-'}</td>
                       <td class="py-3 px-4 text-right space-x-1">
                         <button onclick="window.__openModal('siswa', '${s.id}')" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100" title="Edit">
@@ -1650,8 +1771,8 @@
                         </button>
                       </td>
                     </tr>
-                  `).join('') : `
-                    <tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada data siswa yang sesuai.</td></tr>
+                  `;}).join('') : `
+                    <tr><td colspan="7" class="py-10 text-center text-slate-400">Belum ada data siswa yang sesuai.</td></tr>
                   `}
                 </tbody>
               </table>
@@ -2170,6 +2291,113 @@
         `;
       }
 
+      if (state.modalOpen === 'naik_kelas') {
+        const filtered = getFilteredSiswa();
+        const validSelected = state.selectedSiswaIds.filter(id => filtered.some(s => s.id === id));
+        const targetCount = validSelected.length > 0 ? validSelected.length : filtered.length;
+        const classes = getUniqueClasses();
+        return `
+          <div class="fixed inset-0 z-[99995] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-100">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="trending-up" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-lg font-extrabold text-slate-900">Proses Naik Kelas Massal</h3>
+                  <p class="text-xs text-slate-500">Target: <span class="font-bold text-rose-600">${targetCount} siswa</span> ${validSelected.length > 0 ? '(yang dicentang)' : '(semua siswa di tampilan saat ini)'}</p>
+                </div>
+              </div>
+              <form onsubmit="window.__submitNaikKelasModal(event)" class="space-y-4 mt-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">Metode Kenaikan Kelas</label>
+                  <select id="nk-mode" onchange="document.getElementById('nk-manual-box').classList.toggle('hidden', this.value === 'auto')"
+                    class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl font-semibold text-slate-800">
+                    <option value="auto">Otomatis Naik 1 Tingkat (Kelas I → II, II → III, ..., VI → Lulus)</option>
+                    <option value="manual">Pindahkan Semua ke Kelas Tujuan Tertentu</option>
+                  </select>
+                </div>
+                <div id="nk-manual-box" class="hidden grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Kelas Tujuan</label>
+                    <input id="nk-kelas" list="kelas-list-nk" type="text" placeholder="Contoh: Kelas VI" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl" />
+                    <datalist id="kelas-list-nk">
+                      ${classes.map(c => `<option value="${c}">`).join('')}
+                      <option value="Lulus / Alumni">
+                    </datalist>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Fase Baru</label>
+                    <input id="nk-fase" type="text" placeholder="Fase C" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl" />
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                  <button type="button" onclick="window.__closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Batal</button>
+                  <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Proses Naik Kelas</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.modalOpen === 'bulk_edit_siswa') {
+        const filtered = getFilteredSiswa();
+        const validSelected = state.selectedSiswaIds.filter(id => filtered.some(s => s.id === id));
+        const classes = getUniqueClasses();
+        return `
+          <div class="fixed inset-0 z-[99995] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-100">
+              <h3 class="text-lg font-extrabold text-slate-900 mb-1">Edit Massal (${validSelected.length} Siswa)</h3>
+              <p class="text-xs text-slate-500 mb-4">Kosongkan kolom yang tidak ingin diubah.</p>
+              <form onsubmit="window.__submitBulkEditSiswa(event)" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Ubah Kelas Menjadi (Opsional)</label>
+                  <input id="be-kelas" list="kelas-list-be" type="text" placeholder="Biarkan kosong jika tetap"
+                    ${state.user?.role === 'wali' ? 'readonly' : ''}
+                    class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
+                  <datalist id="kelas-list-be">
+                    ${classes.map(c => `<option value="${c}">`).join('')}
+                  </datalist>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Ubah Fase Menjadi (Opsional)</label>
+                  <input id="be-fase" type="text" placeholder="Contoh: Fase C" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Reset Password Login Siswa (Opsional)</label>
+                  <input id="be-pass" type="text" placeholder="Contoh: 123456" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                  <button type="button" onclick="window.__closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Batal</button>
+                  <button type="submit" class="px-5 py-2 rounded-xl glass-red-card text-white text-xs font-bold">Terapkan Perubahan</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.modalOpen === 'bulk_delete_siswa') {
+        const filtered = getFilteredSiswa();
+        const validSelected = state.selectedSiswaIds.filter(id => filtered.some(s => s.id === id));
+        return `
+          <div class="fixed inset-0 z-[99995] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-red-100">
+              <div class="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-900 mb-1">Hapus ${validSelected.length} Data Siswa?</h3>
+              <p class="text-xs text-slate-600 leading-relaxed mb-5">Tindakan ini akan menghapus secara permanen <span class="font-bold text-red-600">${validSelected.length} peserta didik</span> yang Anda pilih dari database.</p>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="window.__closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Batal</button>
+                <button type="button" onclick="window.__confirmBulkDeleteSiswa()" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Ya, Hapus Massal</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       if (state.modalOpen === 'wali') {
         const item = state.editTarget ? state.wali.find(w => w.id === state.editTarget) : null;
         return `
@@ -2391,7 +2619,21 @@
     window.__logout = handleLogout;
     window.__nav = (menu) => { state.activeMenu = menu; render(); };
     window.__setSearchSiswa = (val) => { state.searchSiswa = val; render(); };
-    window.__setFilterKelas = (val) => { state.filterKelas = val; render(); };
+    window.__setFilterKelas = (val) => { state.filterKelas = val; state.selectedSiswaIds = []; render(); };
+    window.__toggleSelectSiswa = (id, checked) => {
+      if (checked) {
+        if (!state.selectedSiswaIds.includes(id)) state.selectedSiswaIds.push(id);
+      } else {
+        state.selectedSiswaIds = state.selectedSiswaIds.filter(sid => sid !== id);
+      }
+      render();
+    };
+    window.__toggleAllSiswa = (checked) => {
+      const list = getFilteredSiswa();
+      state.selectedSiswaIds = checked ? list.map(s => s.id) : [];
+      render();
+    };
+    window.__clearSelectSiswa = () => { state.selectedSiswaIds = []; render(); };
     window.__selectSiswa = (id) => { state.selectedSiswaId = id; render(); };
     window.__setPrintPaper = (paper) => { state.printPaper = paper; render(); };
     window.__setPrintMode = (mode) => { state.printMode = mode; render(); };
@@ -2437,6 +2679,34 @@
       }, state.editTarget);
     };
     window.__deleteSiswa = (id) => removeSiswa(id);
+
+    window.__submitNaikKelasModal = (e) => {
+      e.preventDefault();
+      const filtered = getFilteredSiswa();
+      const validSelected = state.selectedSiswaIds.filter(id => filtered.some(s => s.id === id));
+      const targetIds = validSelected.length > 0 ? validSelected : filtered.map(s => s.id);
+      const mode = document.getElementById('nk-mode').value;
+      const customKelas = document.getElementById('nk-kelas')?.value.trim() || '';
+      const customFase = document.getElementById('nk-fase')?.value.trim() || '';
+      bulkNaikKelasSiswa(targetIds, mode, customKelas, customFase);
+    };
+
+    window.__submitBulkEditSiswa = (e) => {
+      e.preventDefault();
+      const filtered = getFilteredSiswa();
+      const validSelected = state.selectedSiswaIds.filter(id => filtered.some(s => s.id === id));
+      bulkEditSiswa(validSelected, {
+        kelas: document.getElementById('be-kelas').value.trim(),
+        fase: document.getElementById('be-fase').value.trim(),
+        password: document.getElementById('be-pass').value.trim()
+      });
+    };
+
+    window.__confirmBulkDeleteSiswa = () => {
+      const filtered = getFilteredSiswa();
+      const validSelected = state.selectedSiswaIds.filter(id => filtered.some(s => s.id === id));
+      bulkDeleteSiswa(validSelected);
+    };
 
     window.__submitWaliModal = (e) => {
       e.preventDefault();
