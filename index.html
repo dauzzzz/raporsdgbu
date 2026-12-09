@@ -233,12 +233,12 @@
     const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY / PUBLISH agar terhubung murni ke Firebase tanpa data dummy
 
     const firebaseConfig = {
-  apiKey: "AIzaSyARvv9DulQiGGXksN3YMTP_0YlRLtDNJ7o",
-  authDomain: "raporsdgbu.firebaseapp.com",
-  projectId: "raporsdgbu",
-  storageBucket: "raporsdgbu.firebasestorage.app",
-  messagingSenderId: "486640788361",
-  appId: "1:486640788361:web:9e872095d8b5ed3f707758"
+      apiKey: "API_KEY_ANDA",
+      authDomain: "PROJECT_ID.firebaseapp.com",
+      projectId: "PROJECT_ID",
+      storageBucket: "PROJECT_ID.appspot.com",
+      messagingSenderId: "SENDER_ID",
+      appId: "APP_ID"
     };
 
     // =========================================================================
@@ -1844,13 +1844,37 @@
 
     function renderInputNilaiModule() {
       const list = getFilteredSiswa();
+      const classes = getUniqueClasses();
+      const kelasFilterHTML = state.user?.role === 'admin' ? `
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-500 shrink-0">Filter Kelas:</span>
+          <select onchange="window.__setFilterKelas(this.value)"
+            class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <option value="Semua" ${state.filterKelas === 'Semua' ? 'selected' : ''}>Semua Kelas</option>
+            ${classes.map(c => `<option value="${c}" ${state.filterKelas === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+        </div>
+      ` : '';
+
       if (list.length === 0) {
         return `
-          <div class="glass-panel rounded-3xl p-10 text-center">
-            <i data-lucide="users" class="w-12 h-12 text-rose-400 mx-auto mb-3"></i>
-            <h3 class="text-lg font-bold text-slate-900">Belum Ada Peserta Didik</h3>
-            <p class="text-sm text-slate-500 mt-1 mb-4">Tambahkan data siswa terlebih dahulu sebelum mengisi nilai e-Rapor.</p>
-            <button onclick="window.__nav('siswa')" class="px-5 py-2.5 rounded-xl glass-red-card text-white text-xs font-bold">Ke Menu Data Siswa</button>
+          <div class="space-y-4">
+            ${state.user?.role === 'admin' ? `
+              <div class="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-rose-600">
+                ${kelasFilterHTML}
+                ${state.filterKelas !== 'Semua' ? `
+                  <button type="button" onclick="window.__setFilterKelas('Semua')" class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">
+                    Tampilkan Semua Kelas
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
+            <div class="glass-panel rounded-3xl p-10 text-center">
+              <i data-lucide="users" class="w-12 h-12 text-rose-400 mx-auto mb-3"></i>
+              <h3 class="text-lg font-bold text-slate-900">Belum Ada Peserta Didik${state.filterKelas !== 'Semua' ? ` di ${state.filterKelas}` : ''}</h3>
+              <p class="text-sm text-slate-500 mt-1 mb-4">Pilih kelas lain di atas atau tambahkan data siswa terlebih dahulu sebelum mengisi nilai e-Rapor.</p>
+              <button onclick="window.__nav('siswa')" class="px-5 py-2.5 rounded-xl glass-red-card text-white text-xs font-bold">Ke Menu Data Siswa</button>
+            </div>
           </div>
         `;
       }
@@ -1899,19 +1923,22 @@
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div class="flex flex-wrap items-center gap-2 flex-1">
-                <span class="text-xs font-bold text-slate-500 shrink-0">Pilih Siswa:</span>
-                <select id="select-siswa-nilai" onchange="window.__selectSiswa(this.value)"
-                  class="w-full sm:w-auto flex-1 max-w-md px-4 py-2 rounded-xl bg-white border border-rose-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500">
-                  ${list.map(s => `<option value="${s.id}" ${s.id === siswaObj.id ? 'selected' : ''}>${s.nama} (${s.kelas})</option>`).join('')}
-                </select>
-                ${existing
-                  ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Nilai Tersimpan</span>`
-                  : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Belum Dinilai</span>`
-                }
+              <div class="flex flex-wrap items-center gap-3 flex-1">
+                ${kelasFilterHTML}
+                <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+                  <span class="text-xs font-bold text-slate-500 shrink-0">Pilih Siswa:</span>
+                  <select id="select-siswa-nilai" onchange="window.__selectSiswa(this.value)"
+                    class="w-full sm:w-auto flex-1 max-w-md px-4 py-2 rounded-xl bg-white border border-rose-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    ${list.map(s => `<option value="${s.id}" ${s.id === siswaObj.id ? 'selected' : ''}>${s.nama} (${s.kelas})</option>`).join('')}
+                  </select>
+                  ${existing
+                    ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Nilai Tersimpan</span>`
+                    : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Belum Dinilai</span>`
+                  }
+                </div>
               </div>
               <button type="button" onclick="window.__goCetakSiswa('${siswaObj.id}')"
-                class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 flex items-center justify-center gap-1.5 shadow-sm">
+                class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 flex items-center justify-center gap-1.5 shadow-sm shrink-0">
                 <i data-lucide="eye" class="w-4 h-4"></i> Pratinjau 1 Lembar
               </button>
             </div>
