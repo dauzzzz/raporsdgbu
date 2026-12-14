@@ -253,7 +253,7 @@
     const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY / PUBLISH agar terhubung murni ke Firebase tanpa data dummy
 
     const firebaseConfig = {
- apiKey: "AIzaSyARvv9DulQiGGXksN3YMTP_0YlRLtDNJ7o",
+  apiKey: "AIzaSyARvv9DulQiGGXksN3YMTP_0YlRLtDNJ7o",
   authDomain: "raporsdgbu.firebaseapp.com",
   projectId: "raporsdgbu",
   storageBucket: "raporsdgbu.firebasestorage.app",
@@ -876,10 +876,6 @@
     }
 
     async function saveAspek(data, editId = null) {
-      if (state.user?.role !== 'admin') {
-        showToast('Hanya Admin yang dapat menambah atau mengubah aspek penilaian.', 'error');
-        return;
-      }
       try {
         const payload = { ...data, aktif: true };
         if (editId) {
@@ -909,10 +905,6 @@
     }
 
     async function removeAspek(id) {
-      if (state.user?.role !== 'admin') {
-        showToast('Hanya Admin yang dapat menghapus aspek penilaian.', 'error');
-        return;
-      }
       try {
         if (!IS_PREVIEW && db) {
           await deleteDoc(doc(db, 'aspek_penilaian', id));
@@ -923,108 +915,6 @@
       } catch (err) {
         console.error(err);
         showToast('Gagal menghapus aspek: ' + err.message, 'error');
-      }
-    }
-
-    function generateCatatanText(namaSiswa, rataRataVal) {
-      const scoreNum = typeof rataRataVal === 'number'
-        ? rataRataVal
-        : parseFloat(String(rataRataVal || '0').replace(',', '.'));
-      const kualitas = !isNaN(scoreNum) && scoreNum >= 90
-        ? 'sangat membanggakan'
-        : (!isNaN(scoreNum) && scoreNum >= 80)
-          ? 'baik dan konsisten'
-          : 'cukup baik dan terus berkembang';
-      return `Ananda ${namaSiswa} menunjukkan perkembangan yang ${kualitas} dalam hafalan Juz 'Amma, ketaatan beribadah sholat Dhuha berjamaah, serta memiliki unggah-ungguh dan adab sopan santun yang terpuji di lingkungan sekolah. Terus pertahankan semangat belajar dan beribadah.`;
-    }
-
-    async function bulkGenerateCatatanOtomatis(overwrite = false) {
-      const list = getFilteredSiswa();
-      if (!list.length) {
-        showToast('Tidak ada siswa untuk dibuatkan catatan.', 'error');
-        return;
-      }
-      try {
-        const aspekAgama = state.aspek.filter(a => a.kategori === 'keagamaan' && a.aktif !== false);
-        const aspekKarakter = state.aspek.filter(a => a.kategori === 'karakter' && a.aktif !== false);
-        let updatedCount = 0;
-
-        for (const s of list) {
-          const docId = getRaporDocId(s.id);
-          const idx = state.rapor.findIndex(r =>
-            r.siswa_id === s.id &&
-            r.tahun_pelajaran === state.school.tahun_pelajaran &&
-            r.semester === state.school.semester
-          );
-
-          if (idx >= 0) {
-            const existing = state.rapor[idx];
-            if (!overwrite && existing.catatan_wali && existing.catatan_wali.trim()) {
-              continue;
-            }
-            const autoText = generateCatatanText(s.nama, existing.rata_rata);
-            const updatedDoc = {
-              ...existing,
-              catatan_wali: autoText,
-              updated_at: new Date().toISOString()
-            };
-            if (!IS_PREVIEW && db) {
-              await setDoc(doc(db, 'rapor_nilai', updatedDoc.id), updatedDoc, { merge: true });
-            }
-            state.rapor[idx] = updatedDoc;
-            updatedCount++;
-          } else {
-            const kelasCap = getCapaianForKelas(s.kelas);
-            const autoText = generateCatatanText(s.nama, 90);
-            const newDoc = {
-              id: docId,
-              siswa_id: s.id,
-              kelas: s.kelas,
-              tahun_pelajaran: state.school.tahun_pelajaran,
-              semester: state.school.semester,
-              ringkasan: {
-                juz30: kelasCap?.ringkasan?.juz30 || '',
-                jilid_mengaji: kelasCap?.ringkasan?.jilid_mengaji || '',
-                keagamaan_lain: kelasCap?.ringkasan?.keagamaan_lain || '',
-                sholat_dhuha: kelasCap?.ringkasan?.sholat_dhuha || ''
-              },
-              nilai_keagamaan: aspekAgama.map(asp => ({
-                aspek_id: asp.id,
-                nama_aspek: asp.nama_aspek,
-                materi: kelasCap?.materi_map?.[asp.id] || asp.default_materi || '',
-                nilai: '',
-                predikat: '-'
-              })),
-              nilai_karakter: aspekKarakter.map(asp => ({
-                aspek_id: asp.id,
-                nama_aspek: asp.nama_aspek,
-                materi: kelasCap?.materi_map?.[asp.id] || asp.default_materi || '',
-                nilai: '',
-                predikat: '-'
-              })),
-              rata_rata: '0,00',
-              predikat_akhir: '-',
-              catatan_wali: autoText,
-              updated_at: new Date().toISOString()
-            };
-            if (!IS_PREVIEW && db) {
-              await setDoc(doc(db, 'rapor_nilai', docId), newDoc, { merge: true });
-            }
-            state.rapor.push(newDoc);
-            updatedCount++;
-          }
-        }
-
-        state.modalOpen = null;
-        if (updatedCount > 0) {
-          showToast(`Catatan otomatis berhasil dibuat untuk ${updatedCount} siswa.`);
-        } else {
-          showToast('Semua siswa sudah memiliki catatan. Centang opsi timpa jika ingin memperbarui semuanya.');
-        }
-        render();
-      } catch (err) {
-        console.error(err);
-        showToast('Gagal membuat catatan otomatis massal: ' + err.message, 'error');
       }
     }
 
@@ -1340,44 +1230,37 @@
       const aspekKarakter = state.aspek.filter(a => a.kategori === 'karakter' && a.aktif !== false);
 
       const rows = list.map((s, idx) => {
-        const rap = state.rapor.find(r =>
-          r.siswa_id === s.id &&
-          r.tahun_pelajaran === state.school.tahun_pelajaran &&
-          r.semester === state.school.semester
-        );
-        const kelasCap = getCapaianForKelas(s.kelas);
-        const row = {
+        const r = state.rapor.find(rp => rp.siswa_id === s.id && rp.tahun_pelajaran === state.school.tahun_pelajaran && rp.semester === state.school.semester);
+        const obj = {
           No: idx + 1,
+          Nama_Siswa: s.nama,
           NIS: s.nis || '',
           NISN: s.nisn || '',
-          Nama_Siswa: s.nama || '',
-          Kelas: s.kelas || '',
-          Surah_Juz30: rap?.ringkasan?.juz30 || kelasCap?.ringkasan?.juz30 || '',
-          Jilid_Mengaji: rap?.ringkasan?.jilid_mengaji || kelasCap?.ringkasan?.jilid_mengaji || '',
-          Keagamaan_Lain: rap?.ringkasan?.keagamaan_lain || kelasCap?.ringkasan?.keagamaan_lain || '',
-          Sholat_Dhuha: rap?.ringkasan?.sholat_dhuha || kelasCap?.ringkasan?.sholat_dhuha || ''
+          Kelas: s.kelas,
+          Surah_Juz30: r?.ringkasan?.juz30 || '',
+          Jilid_Mengaji: r?.ringkasan?.jilid_mengaji || '',
+          Keagamaan_Lain: r?.ringkasan?.keagamaan_lain || '',
+          Sholat_Dhuha: r?.ringkasan?.sholat_dhuha || ''
         };
         aspekAgama.forEach(a => {
-          const sv = rap?.nilai_keagamaan?.find(n => n.aspek_id === a.id || n.nama_aspek === a.nama_aspek);
-          row[`Nilai: ${a.nama_aspek}`] = sv?.nilai ?? '';
-          row[`Materi: ${a.nama_aspek}`] = (sv?.materi && sv.materi.trim()) ? sv.materi : (kelasCap?.materi_map?.[a.id] || a.default_materi || '');
+          const sv = r?.nilai_keagamaan?.find(n => n.aspek_id === a.id || n.nama_aspek === a.nama_aspek);
+          obj[`Nilai: ${a.nama_aspek}`] = sv?.nilai ?? '';
         });
         aspekKarakter.forEach(a => {
-          const sv = rap?.nilai_karakter?.find(n => n.aspek_id === a.id || n.nama_aspek === a.nama_aspek);
-          row[`Nilai: ${a.nama_aspek}`] = sv?.nilai ?? '';
-          row[`Materi: ${a.nama_aspek}`] = (sv?.materi && sv.materi.trim()) ? sv.materi : (kelasCap?.materi_map?.[a.id] || a.default_materi || '');
+          const sv = r?.nilai_karakter?.find(n => n.aspek_id === a.id || n.nama_aspek === a.nama_aspek);
+          obj[`Nilai: ${a.nama_aspek}`] = sv?.nilai ?? '';
         });
-        row.Rata_Rata = rap?.rata_rata || '0,00';
-        row.Predikat_Akhir = rap?.predikat_akhir || '-';
-        row.Catatan_Wali = rap?.catatan_wali || '';
-        return row;
+        obj.Rata_Rata = r?.rata_rata || '-';
+        obj.Predikat = r?.predikat_akhir || '-';
+        obj.Catatan_Wali = r?.catatan_wali || '';
+        return obj;
       });
 
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Rekap_Nilai');
-      XLSX.writeFile(wb, `Rekap_Nilai_eRapor_${state.filterKelas.replace(/\s+/g, '_')}.xlsx`);
-      showToast('Rekap nilai Excel berhasil diekspor.');
+      XLSX.utils.book_append_sheet(wb, ws, 'Rekap_eRapor');
+      XLSX.writeFile(wb, `Rekap_Nilai_eRapor_${state.school.tahun_pelajaran.replace('/', '-')}.xlsx`);
+      showToast('Rekap Nilai Excel berhasil diekspor.');
     }
 
     function downloadTemplateWali() {
@@ -1400,16 +1283,16 @@
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
         let count = 0;
         for (const r of rows) {
-          const nama = String(r.Nama || r.NAMA || r['Nama Lengkap'] || '').trim();
+          const nama = String(r.Nama || r.NAMA || '').trim();
           const username = String(r.Username || r.USERNAME || '').trim();
           if (!nama || !username) continue;
           const payload = {
             nama,
             nip: String(r.NIP || r.nip || '').trim(),
-            kelas: String(r.Kelas || r.KELAS || 'Kelas V').trim(),
-            fase: String(r.Fase || r.FASE || 'Fase C').trim(),
+            kelas: String(r.Kelas || r.KELAS || '').trim(),
+            fase: String(r.Fase || r.FASE || '').trim(),
             username,
-            password: String(r.Password || r.PASSWORD || '123456').trim()
+            password: String(r.Password || r.PASSWORD || '123').trim()
           };
           let newId = 'wali_' + Date.now() + '_' + count;
           if (!IS_PREVIEW && db) {
@@ -1431,12 +1314,12 @@
       if (!ensureXLSX()) return;
       const rows = state.wali.map((w, i) => ({
         No: i + 1,
-        Nama: w.nama || '',
+        Nama: w.nama,
         NIP: w.nip || '',
-        Kelas: w.kelas || '',
+        Kelas: w.kelas,
         Fase: w.fase || '',
-        Username: w.username || '',
-        Password: w.password || ''
+        Username: w.username,
+        Password: w.password
       }));
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
@@ -1446,14 +1329,14 @@
     }
 
     // =========================================================================
-    // 11. UI RENDERERS (TOAST, RAPOR 1 LEMBAR, LOGIN, MODUL APLIKASI)
+    // 11. UI RENDERERS (TOAST, KERTAS CETAK 1 LEMBAR, LOGIN VIEW)
     // =========================================================================
     function renderToasts() {
       let container = document.getElementById('erapor-toast-container');
       if (!container) {
         container = document.createElement('div');
         container.id = 'erapor-toast-container';
-        container.className = 'fixed top-4 right-4 z-[99999] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none no-print';
+        container.className = 'fixed top-4 right-4 z-[99999] space-y-2 max-w-xs w-full pointer-events-none no-print';
         document.body.appendChild(container);
       }
       container.innerHTML = state.toasts.map(t => `
@@ -1462,7 +1345,7 @@
             ? 'bg-red-600 text-white border-red-700'
             : 'bg-slate-900 text-white border-slate-800'
         }">
-          <span>${t.type === 'error' ? '⚠️' : '✅'}</span>
+          <span>${t.type === 'error' ? '⚠️' : '✓'}</span>
           <span class="leading-snug">${t.message}</span>
         </div>
       `).join('');
@@ -1476,50 +1359,51 @@
         r.semester === sc.semester
       );
       const kelasCap = getCapaianForKelas(siswaObj.kelas);
-      const waliObj = state.wali.find(w => w.kelas === siswaObj.kelas) || { nama: '................................', nip: '-' };
+      const waliObj = state.wali.find(w => w.kelas === siswaObj.kelas) || { nama: '........................................', nip: '-' };
+
       const aspekAgama = state.aspek.filter(a => a.kategori === 'keagamaan' && a.aktif !== false);
       const aspekKarakter = state.aspek.filter(a => a.kategori === 'karakter' && a.aktif !== false);
 
-      const logoHTML = sc.logo_url
-        ? `<img src="${sc.logo_url}" alt="Logo" style="width:46px;height:46px;object-fit:contain;" onerror="this.style.display='none';" />`
-        : `<div style="width:42px;height:42px;border-radius:10px;border:1.5px solid #000000;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#000000;">SD</div>`;
-
       const totalRows = aspekAgama.length + aspekKarakter.length;
-      const cellPad = totalRows > 13 ? '1.8px 5px' : (totalRows > 10 ? '2.2px 5px' : '2.8px 6px');
-      const cellFont = totalRows > 13 ? '7.5pt' : (totalRows > 10 ? '7.9pt' : '8.2pt');
-      const sigHeight = totalRows > 13 ? '36px' : (totalRows > 10 ? '42px' : '48px');
+      const cellPad = totalRows > 13 ? '1.6px 5px' : totalRows > 10 ? '2.2px 5px' : '2.8px 6px';
+      const cellFont = totalRows > 13 ? '7.5pt' : totalRows > 10 ? '7.9pt' : '8.2pt';
+      const sigHeight = totalRows > 13 ? '30px' : totalRows > 10 ? '36px' : '42px';
 
       const rowsAgama = aspekAgama.map((asp, i) => {
         const sv = rap?.nilai_keagamaan?.find(n => n.aspek_id === asp.id || n.nama_aspek === asp.nama_aspek);
-        const materi = (sv?.materi && sv.materi.trim()) ? sv.materi : (kelasCap?.materi_map?.[asp.id] || asp.default_materi || '');
         const nilai = (sv?.nilai !== undefined && sv?.nilai !== null && sv?.nilai !== '') ? sv.nilai : '-';
-        const predikat = (sv?.nilai !== undefined && sv?.nilai !== null && sv?.nilai !== '') ? (sv.predikat || hitungPredikat(sv.nilai)) : '-';
+        const pred = nilai !== '-' ? (sv?.predikat || hitungPredikat(nilai)) : '-';
+        const mat = (sv?.materi && sv.materi.trim()) ? sv.materi : (kelasCap?.materi_map?.[asp.id] || asp.default_materi || '');
         return `
           <tr>
-            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont};">${i + 1}</td>
-            <td style="padding:${cellPad}; font-size:${cellFont};">${sv?.nama_aspek || asp.nama_aspek}</td>
-            <td style="padding:${cellPad}; font-size:${cellFont};">${materi}</td>
-            <td style="text-align:center; font-weight:700; padding:${cellPad}; font-size:${cellFont};">${nilai}</td>
-            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont};">${predikat}</td>
+            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont}; color:#000000;">${i + 1}</td>
+            <td style="padding:${cellPad}; font-size:${cellFont}; color:#000000;">${sv?.nama_aspek || asp.nama_aspek}</td>
+            <td style="padding:${cellPad}; font-size:${cellFont}; color:#000000;">${mat}</td>
+            <td style="text-align:center; font-weight:700; padding:${cellPad}; font-size:${cellFont}; color:#000000;">${nilai}</td>
+            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont}; color:#000000;">${pred}</td>
           </tr>
         `;
       }).join('');
 
       const rowsKarakter = aspekKarakter.map((asp, i) => {
         const sv = rap?.nilai_karakter?.find(n => n.aspek_id === asp.id || n.nama_aspek === asp.nama_aspek);
-        const materi = (sv?.materi && sv.materi.trim()) ? sv.materi : (kelasCap?.materi_map?.[asp.id] || asp.default_materi || '');
         const nilai = (sv?.nilai !== undefined && sv?.nilai !== null && sv?.nilai !== '') ? sv.nilai : '-';
-        const predikat = (sv?.nilai !== undefined && sv?.nilai !== null && sv?.nilai !== '') ? (sv.predikat || hitungPredikat(sv.nilai)) : '-';
+        const pred = nilai !== '-' ? (sv?.predikat || hitungPredikat(nilai)) : '-';
+        const mat = (sv?.materi && sv.materi.trim()) ? sv.materi : (kelasCap?.materi_map?.[asp.id] || asp.default_materi || '');
         return `
           <tr>
-            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont};">${i + 1}</td>
-            <td style="padding:${cellPad}; font-size:${cellFont};">${sv?.nama_aspek || asp.nama_aspek}</td>
-            <td style="padding:${cellPad}; font-size:${cellFont};">${materi}</td>
-            <td style="text-align:center; font-weight:700; padding:${cellPad}; font-size:${cellFont};">${nilai}</td>
-            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont};">${predikat}</td>
+            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont}; color:#000000;">${i + 1}</td>
+            <td style="padding:${cellPad}; font-size:${cellFont}; color:#000000;">${sv?.nama_aspek || asp.nama_aspek}</td>
+            <td style="padding:${cellPad}; font-size:${cellFont}; color:#000000;">${mat}</td>
+            <td style="text-align:center; font-weight:700; padding:${cellPad}; font-size:${cellFont}; color:#000000;">${nilai}</td>
+            <td style="text-align:center; padding:${cellPad}; font-size:${cellFont}; color:#000000;">${pred}</td>
           </tr>
         `;
       }).join('');
+
+      const logoHTML = sc.logo_url
+        ? `<img src="${sc.logo_url}" alt="Logo" style="width:46px; height:46px; object-fit:contain;" onerror="this.style.display='none';" />`
+        : `<div style="width:40px; height:40px; border:1.5px solid #334155; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:11pt; color:#000000;">SD</div>`;
 
       return `
         <div class="rapor-sheet ${state.printPaper}" style="color:#000000;">
@@ -2187,7 +2071,6 @@
 
       const aspekAgama = state.aspek.filter(a => a.kategori === 'keagamaan' && a.aktif !== false);
       const aspekKarakter = state.aspek.filter(a => a.kategori === 'karakter' && a.aktif !== false);
-      const isAdmin = state.user?.role === 'admin';
 
       return `
         <div class="space-y-5">
@@ -2287,12 +2170,10 @@
             <div class="glass-panel rounded-2xl p-5 sm:p-6">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h3 class="text-sm font-extrabold text-rose-700 uppercase tracking-wider">I. Capaian Kekhasan Keagamaan & Tahfidz Al-Qur'an</h3>
-                ${isAdmin ? `
-                  <button type="button" onclick="window.__openQuickAspek('keagamaan')"
-                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
-                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Aspek Keagamaan
-                  </button>
-                ` : ''}
+                <button type="button" onclick="window.__openQuickAspek('keagamaan')"
+                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Aspek Keagamaan
+                </button>
               </div>
               <div class="space-y-3">
                 ${aspekAgama.length ? aspekAgama.map((asp, idx) => {
@@ -2303,14 +2184,10 @@
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 rounded-xl bg-white border border-slate-200 items-center">
                       <div class="md:col-span-4 flex items-center gap-2">
                         <span class="text-xs font-extrabold text-rose-600 shrink-0">${idx + 1}.</span>
-                        ${isAdmin ? `
-                          <input type="text" data-agama-nama="${asp.id}" value="${asp.nama_aspek}"
-                            onchange="window.__inlineRenameAspek('${asp.id}', this.value)"
-                            title="Klik untuk mengedit nama aspek"
-                            class="w-full px-2.5 py-1.5 text-sm font-bold text-slate-800 bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent hover:border-slate-200 focus:border-rose-400 rounded-lg focus:outline-none transition-colors" />
-                        ` : `
-                          <span class="text-sm font-bold text-slate-800">${asp.nama_aspek}</span>
-                        `}
+                        <input type="text" data-agama-nama="${asp.id}" value="${asp.nama_aspek}"
+                          onchange="window.__inlineRenameAspek('${asp.id}', this.value)"
+                          title="Klik untuk mengedit nama aspek"
+                          class="w-full px-2.5 py-1.5 text-sm font-bold text-slate-800 bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent hover:border-slate-200 focus:border-rose-400 rounded-lg focus:outline-none transition-colors" />
                       </div>
                       <div class="md:col-span-4">
                         <input type="text" data-agama-materi="${asp.id}" value="${mat}" placeholder="${asp.default_materi || 'Detail materi / capaian...'}"
@@ -2323,22 +2200,20 @@
                             class="w-20 px-3 py-2 text-sm font-extrabold text-center bg-rose-50/60 border border-rose-200 rounded-lg text-rose-700 focus:ring-2 focus:ring-rose-500 focus:outline-none" />
                           <span id="pred-agama-${asp.id}" class="text-xs font-bold text-slate-600 min-w-[95px]">${hitungPredikat(val)}</span>
                         </div>
-                        ${isAdmin ? `
-                          <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="window.__openModal('aspek', '${asp.id}')" title="Edit Detail Aspek"
-                              class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors">
-                              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <button type="button" onclick="window.__deleteAspek('${asp.id}')" title="Hapus Aspek"
-                              class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">
-                              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                            </button>
-                          </div>
-                        ` : ''}
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button type="button" onclick="window.__openModal('aspek', '${asp.id}')" title="Edit Detail Aspek"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button type="button" onclick="window.__deleteAspek('${asp.id}')" title="Hapus Aspek"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   `;
-                }).join('') : `<div class="p-6 text-center text-xs text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">Belum ada aspek penilaian keagamaan.${isAdmin ? ' Klik "+ Tambah Aspek Keagamaan" di atas.' : ' Hubungi Admin untuk menambahkan aspek.'}</div>`}
+                }).join('') : `<div class="p-6 text-center text-xs text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">Belum ada aspek penilaian keagamaan. Klik "+ Tambah Aspek Keagamaan" di atas.</div>`}
               </div>
             </div>
 
@@ -2346,12 +2221,10 @@
             <div class="glass-panel rounded-2xl p-5 sm:p-6">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h3 class="text-sm font-extrabold text-rose-700 uppercase tracking-wider">II. Capaian Budaya Lokal, Adab & Literasi Digital</h3>
-                ${isAdmin ? `
-                  <button type="button" onclick="window.__openQuickAspek('karakter')"
-                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
-                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Aspek Budaya & Literasi
-                  </button>
-                ` : ''}
+                <button type="button" onclick="window.__openQuickAspek('karakter')"
+                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Aspek Budaya & Literasi
+                </button>
               </div>
               <div class="space-y-3">
                 ${aspekKarakter.length ? aspekKarakter.map((asp, idx) => {
@@ -2362,14 +2235,10 @@
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 rounded-xl bg-white border border-slate-200 items-center">
                       <div class="md:col-span-4 flex items-center gap-2">
                         <span class="text-xs font-extrabold text-rose-600 shrink-0">${idx + 1}.</span>
-                        ${isAdmin ? `
-                          <input type="text" data-karakter-nama="${asp.id}" value="${asp.nama_aspek}"
-                            onchange="window.__inlineRenameAspek('${asp.id}', this.value)"
-                            title="Klik untuk mengedit nama aspek"
-                            class="w-full px-2.5 py-1.5 text-sm font-bold text-slate-800 bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent hover:border-slate-200 focus:border-rose-400 rounded-lg focus:outline-none transition-colors" />
-                        ` : `
-                          <span class="text-sm font-bold text-slate-800">${asp.nama_aspek}</span>
-                        `}
+                        <input type="text" data-karakter-nama="${asp.id}" value="${asp.nama_aspek}"
+                          onchange="window.__inlineRenameAspek('${asp.id}', this.value)"
+                          title="Klik untuk mengedit nama aspek"
+                          class="w-full px-2.5 py-1.5 text-sm font-bold text-slate-800 bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent hover:border-slate-200 focus:border-rose-400 rounded-lg focus:outline-none transition-colors" />
                       </div>
                       <div class="md:col-span-4">
                         <input type="text" data-karakter-materi="${asp.id}" value="${mat}" placeholder="${asp.default_materi || 'Detail materi / capaian...'}"
@@ -2382,22 +2251,20 @@
                             class="w-20 px-3 py-2 text-sm font-extrabold text-center bg-rose-50/60 border border-rose-200 rounded-lg text-rose-700 focus:ring-2 focus:ring-rose-500 focus:outline-none" />
                           <span id="pred-karakter-${asp.id}" class="text-xs font-bold text-slate-600 min-w-[95px]">${hitungPredikat(val)}</span>
                         </div>
-                        ${isAdmin ? `
-                          <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="window.__openModal('aspek', '${asp.id}')" title="Edit Detail Aspek"
-                              class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors">
-                              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <button type="button" onclick="window.__deleteAspek('${asp.id}')" title="Hapus Aspek"
-                              class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">
-                              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                            </button>
-                          </div>
-                        ` : ''}
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button type="button" onclick="window.__openModal('aspek', '${asp.id}')" title="Edit Detail Aspek"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button type="button" onclick="window.__deleteAspek('${asp.id}')" title="Hapus Aspek"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   `;
-                }).join('') : `<div class="p-6 text-center text-xs text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">Belum ada aspek penilaian budaya & literasi.${isAdmin ? ' Klik "+ Tambah Aspek Budaya & Literasi" di atas.' : ' Hubungi Admin untuk menambahkan aspek.'}</div>`}
+                }).join('') : `<div class="p-6 text-center text-xs text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">Belum ada aspek penilaian budaya & literasi. Klik "+ Tambah Aspek Budaya & Literasi" di atas.</div>`}
               </div>
 
               <!-- Live Average Bar -->
@@ -2414,16 +2281,10 @@
             <div class="glass-panel rounded-2xl p-5 sm:p-6">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h3 class="text-sm font-extrabold text-rose-700 uppercase tracking-wider">III. Catatan Apresiasi & Motivasi Wali Kelas</h3>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" onclick="window.__autoCatatan('${siswaObj.nama}')"
-                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
-                    <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Buat Catatan Otomatis
-                  </button>
-                  <button type="button" onclick="window.__openModal('bulk_auto_catatan', null)"
-                    class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Catatan Otomatis Massal (${list.length})
-                  </button>
-                </div>
+                <button type="button" onclick="window.__autoCatatan('${siswaObj.nama}')"
+                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Buat Catatan Otomatis
+                </button>
               </div>
               <textarea id="input-catatan-wali" rows="3"
                 class="w-full p-3.5 text-sm bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none"
@@ -3035,47 +2896,6 @@
         `;
       }
 
-      if (state.modalOpen === 'bulk_auto_catatan') {
-        const list = getFilteredSiswa();
-        const labelKelas = state.user?.role === 'wali'
-          ? state.user.kelas
-          : (state.filterKelas === 'Semua' ? 'Semua Kelas' : state.filterKelas);
-        return `
-          <div class="fixed inset-0 z-[99995] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-100">
-              <div class="flex items-start gap-3 mb-3">
-                <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                  <i data-lucide="sparkles" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h3 class="text-lg font-extrabold text-slate-900">Buat Catatan Otomatis Massal</h3>
-                  <p class="text-xs text-slate-500">Target: <span class="font-bold text-rose-600">${list.length} siswa</span> (${labelKelas}) pada T.P. ${state.school.tahun_pelajaran} Semester ${state.school.semester}.</p>
-                </div>
-              </div>
-
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed mb-4">
-                Catatan apresiasi & motivasi akan dibuat secara otomatis dan personal sesuai <strong>nama masing-masing siswa</strong> serta <strong>rata-rata nilai</strong> mereka, lalu langsung disimpan ke database.
-              </div>
-
-              <label class="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50/70 border border-rose-100 cursor-pointer select-none mb-5">
-                <input id="bc-overwrite" type="checkbox"
-                  class="w-4 h-4 mt-0.5 rounded border-rose-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
-                <span class="text-xs font-semibold text-slate-700">
-                  Timpa juga catatan siswa yang sudah terisi <span class="text-slate-500 font-normal">(jika tidak dicentang, hanya mengisi siswa yang catatannya masih kosong)</span>
-                </span>
-              </label>
-
-              <div class="flex justify-end gap-2">
-                <button type="button" onclick="window.__closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Batal</button>
-                <button type="button" onclick="window.__confirmBulkAutoCatatan()" class="px-5 py-2 rounded-xl glass-red-card text-white text-xs font-bold flex items-center gap-1.5">
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Proses Massal (${list.length})
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
       if (state.modalOpen === 'wali') {
         const item = state.editTarget ? state.wali.find(w => w.id === state.editTarget) : null;
         return `
@@ -3363,7 +3183,6 @@
     window.__closeModal = () => { state.modalOpen = null; state.editTarget = null; state.quickAspekKat = null; render(); };
 
     window.__inlineRenameAspek = (id, newName) => {
-      if (state.user?.role !== 'admin') return;
       const trimmed = (newName || '').trim();
       const target = state.aspek.find(a => a.id === id);
       if (!target || !trimmed || target.nama_aspek === trimmed) return;
@@ -3530,15 +3349,11 @@
     window.__autoCatatan = (namaSiswa) => {
       const scoreEl = document.getElementById('live-avg-score');
       const scoreNum = scoreEl ? parseFloat(scoreEl.textContent.replace(',', '.')) : 90;
+      const kualitas = scoreNum >= 90 ? 'sangat membanggakan' : scoreNum >= 80 ? 'baik dan konsisten' : 'cukup baik dan terus berkembang';
       const textarea = document.getElementById('input-catatan-wali');
       if (textarea) {
-        textarea.value = generateCatatanText(namaSiswa, scoreNum);
+        textarea.value = `Ananda ${namaSiswa} menunjukkan perkembangan yang ${kualitas} dalam hafalan Juz 'Amma, ketaatan beribadah sholat Dhuha berjamaah, serta memiliki unggah-ungguh dan adab sopan santun yang terpuji di lingkungan sekolah. Terus pertahankan semangat belajar dan beribadah.`;
       }
-    };
-
-    window.__confirmBulkAutoCatatan = () => {
-      const overwrite = document.getElementById('bc-overwrite')?.checked ?? false;
-      bulkGenerateCatatanOtomatis(overwrite);
     };
 
     window.__submitRaporForm = (e) => {
