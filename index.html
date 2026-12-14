@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#E11D48" />
   <title>e-Rapor Kekhasan Sekolah — Sistem Penilaian & Cetak 1 Lembar</title>
 
-  <!-- PWA Manifest via Data URI -->
-  <link rel="manifest" href='data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22e-Rapor%20Kekhasan%20Sekolah%22%2C%22short_name%22%3A%22e-Rapor%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F8FAFC%22%2C%22theme_color%22%3A%22%23E11D48%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20width%3D%27100%27%20height%3D%27100%27%20rx%3D%2722%27%20fill%3D%27%23E11D48%27%2F%3E%3Ctext%20x%3D%2750%25%27%20y%3D%2756%25%27%20dominant-baseline%3D%27middle%27%20text-anchor%3D%27middle%27%20font-family%3D%27sans-serif%27%20font-weight%3D%27bold%27%20font-size%3D%2746%27%20fill%3D%27white%27%3EeR%3C%2Ftext%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D' />
+  <!-- Favicon Dinamis (Default SVG eR, otomatis berubah sesuai Logo Sekolah di Pengaturan) -->
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23E11D48'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='46' fill='white'%3EeR%3C/text%3E%3C/svg%3E" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23E11D48'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='46' fill='white'%3EeR%3C/text%3E%3C/svg%3E" />
 
-  <!-- Google Fonts: Plus Jakarta Sans -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- PWA Manifest via Data URI -->
+  <link id="dynamic-manifest" rel="manifest" href='data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22e-Rapor%20Kekhasan%20Sekolah%22%2C%22short_name%22%3A%22e-Rapor%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F8FAFC%22%2C%22theme_color%22%3A%22%23E11D48%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20width%3D%27100%27%20height%3D%27100%27%20rx%3D%2722%27%20fill%3D%27%23E11D48%27%2F%3E%3Ctext%20x%3D%2750%25%27%20y%3D%2756%25%27%20dominant-baseline%3D%27middle%27%20text-anchor%3D%27middle%27%20font-family%3D%27sans-serif%27%20font-weight%3D%27bold%27%20font-size%3D%2746%27%20fill%3D%27white%27%3EeR%3C%2Ftext%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D' />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS CDN -->
@@ -248,10 +248,11 @@
 
   <script type="module">
     // =========================================================================
-    // 1. KONFIGURASI DEPLOYMENT & FIREBASE (WAJIB DI ATAS)
+    // 1. KONFIGURASI APLIKASI & SAKLAR DEPLOYMENT (WAJIB DI ATAS)
     // =========================================================================
     const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY / PUBLISH agar terhubung murni ke Firebase tanpa data dummy
 
+    // PASTE FIREBASE CONFIG ANDA DI SINI
     const firebaseConfig = {
   apiKey: "AIzaSyARvv9DulQiGGXksN3YMTP_0YlRLtDNJ7o",
   authDomain: "raporsdgbu.firebaseapp.com",
@@ -262,13 +263,13 @@
     };
 
     // =========================================================================
-    // 2. SERVICE WORKER DINAMIS (PWA 1 FILE)
+    // 2. SERVICE WORKER DINAMIS VIA BLOB (PWA 1 FILE)
     // =========================================================================
     if ('serviceWorker' in navigator) {
       const swCode = `
         const CACHE_NAME = 'erapor-kekhasan-v1';
         self.addEventListener('install', (e) => self.skipWaiting());
-        self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
+        self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
         self.addEventListener('fetch', (e) => {
           e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
         });
@@ -279,7 +280,7 @@
     }
 
     // =========================================================================
-    // 3. INISIALISASI FIREBASE (HANYA AKTIF JIKA IS_PREVIEW === false)
+    // 3. INISIALISASI FIREBASE SDK (HANYA AKTIF SAAT IS_PREVIEW === false)
     // =========================================================================
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -287,15 +288,22 @@
       getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    let app = null, auth = null, db = null;
+    let app = null;
+    let auth = null;
+    let db = null;
+
     if (!IS_PREVIEW) {
-      app = initializeApp(firebaseConfig);
-      auth = getAuth(app);
-      db = getFirestore(app);
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+      } catch (e) {
+        console.error("Firebase init error:", e);
+      }
     }
 
     // =========================================================================
-    // 4. DEFAULT CONFIG & DUMMY DATA (STRICTLY GATED BY IS_PREVIEW)
+    // 4. DATA DEFAULT & STATE APLIKASI (STRICT DUAL-MODE)
     // =========================================================================
     const DEFAULT_SCHOOL = {
       pemda: "PEMERINTAH KABUPATEN LAMONGAN",
@@ -315,111 +323,109 @@
       predikat_config: { A: 90, B: 80, C: 70 }
     };
 
-    // Data Dummy HANYA dimuat ke memori saat IS_PREVIEW === true
-    const PREVIEW_DATA = IS_PREVIEW ? {
-      school: { ...DEFAULT_SCHOOL },
-      aspek: [
-        { id: "asp_1", kategori: "keagamaan", urutan: 1, nama_aspek: "Tahfidz Al-Qur'an (Juz 30 / Juz 'Amma)", default_materi: "Surah An-Naas s.d. Al-A'la", aktif: true },
-        { id: "asp_2", kategori: "keagamaan", urutan: 2, nama_aspek: "Aqidah", default_materi: "Makharijul huruf & mad tepat", aktif: true },
-        { id: "asp_3", kategori: "keagamaan", urutan: 3, nama_aspek: "Fiqih", default_materi: "Gerakan & bacaan sholat tertib", aktif: true },
-        { id: "asp_4", kategori: "keagamaan", urutan: 4, nama_aspek: "Tajwid", default_materi: "15 Doa harian & hadits adab", aktif: true },
-        { id: "asp_5", kategori: "keagamaan", urutan: 5, nama_aspek: "Nahwu", default_materi: "Pengenalan isim, fi'il, dan huruf", aktif: true },
-        { id: "asp_6", kategori: "keagamaan", urutan: 6, nama_aspek: "Shorof", default_materi: "Tashrif istilahi dasar", aktif: true },
-        { id: "asp_7", kategori: "karakter", urutan: 1, nama_aspek: "Unggah-Ungguh Basa Jawa & Budaya Lamongan", default_materi: "Basa Krama Alus kepada guru/orang tua", aktif: true },
-        { id: "asp_8", kategori: "karakter", urutan: 2, nama_aspek: "Adab Sopan Santun terhadap Guru & Orang Tua", default_materi: "5S (Senyum, Salam, Sapa, Sopan, Santun)", aktif: true },
-        { id: "asp_9", kategori: "karakter", urutan: 3, nama_aspek: "Kepedulian Lingkungan & Budaya Adiwiyata", default_materi: "Disiplin kebersihan & pilah sampah", aktif: true },
-        { id: "asp_10", kategori: "karakter", urutan: 4, nama_aspek: "Literasi, Numerasi & Kecakapan Digital Dasar", default_materi: "Membaca kritis & koding dasar", aktif: true }
-      ],
-      wali: [
-        { id: "wali_1", nama: "Edi Sucipto, S.Pd.SD.", nip: "198207192007011004", kelas: "Kelas V", fase: "Fase C", username: "walikelas5", password: "123" },
-        { id: "wali_2", nama: "Siti Rahmawati, S.Pd.", nip: "198804122014022001", kelas: "Kelas VI", fase: "Fase C", username: "walikelas6", password: "123" }
-      ],
-      siswa: [
-        { id: "sis_1", nama: "ADINDA PUTRI AYUNITA", nis: "1358", nisn: "3164993138", kelas: "Kelas V", fase: "Fase C", nama_ortu: "ALEM", password: "123" },
-        { id: "sis_2", nama: "MUHAMMAD RIZKY PRATAMA", nis: "1359", nisn: "3164993139", kelas: "Kelas V", fase: "Fase C", nama_ortu: "SUTRISNO", password: "123" }
-      ],
-      rapor: [
-        {
-          id: "sis_1_2026_2027_1",
-          siswa_id: "sis_1",
-          kelas: "Kelas V",
-          tahun_pelajaran: "2026/2027",
-          semester: "1 (Ganjil)",
-          ringkasan: {
-            juz30: "An-Naas s.d. Al-A'la",
-            jilid_mengaji: "Al-Qur'an / Tilawati Jilid 5",
-            keagamaan_lain: "Hafal Bacaan Sholat & Doa Setelah Sholat",
-            sholat_dhuha: "Sangat Disiplin & Mandiri (A)"
-          },
-          nilai_keagamaan: [
-            { aspek_id: "asp_1", nama_aspek: "Tahfidz Al-Qur'an (Juz 30 / Juz 'Amma)", materi: "Surah An-Naas s.d. Al-A'la", nilai: 90, predikat: "A (Sangat Baik)" },
-            { aspek_id: "asp_2", nama_aspek: "Aqidah", materi: "Makharijul huruf & mad tepat", nilai: 88, predikat: "B (Baik)" },
-            { aspek_id: "asp_3", nama_aspek: "Fiqih", materi: "Gerakan & bacaan sholat tertib", nilai: 92, predikat: "A (Sangat Baik)" },
-            { aspek_id: "asp_4", nama_aspek: "Tajwid", materi: "15 Doa harian & hadits adab", nilai: 90, predikat: "A (Sangat Baik)" },
-            { aspek_id: "asp_5", nama_aspek: "Nahwu", materi: "Pengenalan isim & fi'il", nilai: 90, predikat: "A (Sangat Baik)" },
-            { aspek_id: "asp_6", nama_aspek: "Shorof", materi: "Tashrif dasar", nilai: 90, predikat: "A (Sangat Baik)" }
-          ],
-          nilai_karakter: [
-            { aspek_id: "asp_7", nama_aspek: "Unggah-Ungguh Basa Jawa & Budaya Lamongan", materi: "Basa Krama Alus kepada guru/orang tua", nilai: 89, predikat: "B (Baik)" },
-            { aspek_id: "asp_8", nama_aspek: "Adab Sopan Santun terhadap Guru & Orang Tua", materi: "5S (Senyum, Salam, Sapa, Sopan, Santun)", nilai: 94, predikat: "A (Sangat Baik)" },
-            { aspek_id: "asp_9", nama_aspek: "Kepedulian Lingkungan & Budaya Adiwiyata", materi: "Disiplin kebersihan & pilah sampah", nilai: 90, predikat: "A (Sangat Baik)" },
-            { aspek_id: "asp_10", nama_aspek: "Literasi, Numerasi & Kecakapan Digital Dasar", materi: "Membaca kritis & koding dasar", nilai: 88, predikat: "B (Baik)" }
-          ],
-          rata_rata: "90,10",
-          predikat_akhir: "A (Sangat Baik)",
-          catatan_wali: "Ananda ADINDA PUTRI AYUNITA menunjukkan perkembangan yang sangat membanggakan dalam hafalan Juz 'Amma, ketaatan beribadah sholat Dhuha berjamaah, serta memiliki unggah-ungguh dan adab sopan santun yang sangat baik di lingkungan sekolah."
-        }
-      ],
-      capaianKelas: [
-        {
-          id: "Kelas_V_2026_2027_1",
-          kelas: "Kelas V",
-          tahun_pelajaran: "2026/2027",
-          semester: "1 (Ganjil)",
-          ringkasan: {
-            juz30: "An-Naas s.d. Al-A'la",
-            jilid_mengaji: "Al-Qur'an / Tilawati Jilid 5",
-            keagamaan_lain: "Hafal Bacaan Sholat & Doa Setelah Sholat",
-            sholat_dhuha: "Sangat Disiplin & Mandiri (A)"
-          },
-          materi_map: {
-            asp_1: "Surah An-Naas s.d. Al-A'la",
-            asp_2: "Makharijul huruf & mad tepat",
-            asp_3: "Gerakan & bacaan sholat tertib",
-            asp_4: "15 Doa harian & hadits adab",
-            asp_5: "Pengenalan isim & fi'il",
-            asp_6: "Tashrif dasar",
-            asp_7: "Basa Krama Alus kepada guru/orang tua",
-            asp_8: "5S (Senyum, Salam, Sapa, Sopan, Santun)",
-            asp_9: "Disiplin kebersihan & pilah sampah",
-            asp_10: "Membaca kritis & koding dasar"
-          }
-        }
-      ]
-    } : null;
+    // Data Dummy HANYA dimuat di memori saat IS_PREVIEW === true (maksimal 2 per koleksi)
+    const PREVIEW_ASPEK = IS_PREVIEW ? [
+      { id: "asp_ag_1", kategori: "keagamaan", urutan: 1, nama_aspek: "Tahfidz Al-Qur'an (Juz 30 / Juz 'Amma)", default_materi: "Surah An-Naas s.d. Al-A'la", aktif: true },
+      { id: "asp_ag_2", kategori: "keagamaan", urutan: 2, nama_aspek: "Aqidah", default_materi: "Makharijul huruf & mad tepat", aktif: true },
+      { id: "asp_ag_3", kategori: "keagamaan", urutan: 3, nama_aspek: "Fiqih", default_materi: "Gerakan & bacaan sholat tertib", aktif: true },
+      { id: "asp_ag_4", kategori: "keagamaan", urutan: 4, nama_aspek: "Tajwid", default_materi: "15 Doa harian & hadits adab", aktif: true },
+      { id: "asp_ag_5", kategori: "keagamaan", urutan: 5, nama_aspek: "Nahwu", default_materi: "Pengenalan isim & fi'il", aktif: true },
+      { id: "asp_ag_6", kategori: "keagamaan", urutan: 6, nama_aspek: "Shorof", default_materi: "Tashrif dasar", aktif: true },
+      { id: "asp_kr_1", kategori: "karakter", urutan: 1, nama_aspek: "Unggah-Ungguh Basa Jawa & Budaya Lamongan", default_materi: "Basa Krama Alus kepada guru/orang tua", aktif: true },
+      { id: "asp_kr_2", kategori: "karakter", urutan: 2, nama_aspek: "Adab Sopan Santun terhadap Guru & Orang Tua", default_materi: "5S (Senyum, Salam, Sapa, Sopan, Santun)", aktif: true },
+      { id: "asp_kr_3", kategori: "karakter", urutan: 3, nama_aspek: "Kepedulian Lingkungan & Budaya Adiwiyata", default_materi: "Disiplin kebersihan & pilah sampah", aktif: true },
+      { id: "asp_kr_4", kategori: "karakter", urutan: 4, nama_aspek: "Literasi, Numerasi & Kecakapan Digital Dasar", default_materi: "Membaca kritis & koding dasar", aktif: true }
+    ] : [];
 
-    // =========================================================================
-    // 5. APPLICATION STATE (ZERO LOCAL STORAGE)
-    // =========================================================================
+    const PREVIEW_WALI = IS_PREVIEW ? [
+      { id: "wali_1", nama: "Edi Sucipto, S.Pd.SD.", nip: "198207192007011004", kelas: "Kelas V", fase: "Fase C", username: "walikelas5", password: "123" },
+      { id: "wali_2", nama: "Siti Rahmawati, S.Pd.", nip: "198804122014022001", kelas: "Kelas VI", fase: "Fase C", username: "walikelas6", password: "123" }
+    ] : [];
+
+    const PREVIEW_SISWA = IS_PREVIEW ? [
+      { id: "sis_1", nama: "ADINDA PUTRI AYUNITA", nis: "1358", nisn: "3164993138", kelas: "Kelas V", fase: "Fase C", nama_ortu: "ALEM", password: "123" },
+      { id: "sis_2", nama: "MUHAMMAD RIZKY PRATAMA", nis: "1359", nisn: "3164993139", kelas: "Kelas V", fase: "Fase C", nama_ortu: "SUTRISNO", password: "123" }
+    ] : [];
+
+    const PREVIEW_RAPOR = IS_PREVIEW ? [
+      {
+        id: "sis_1_2026_2027_1",
+        siswa_id: "sis_1",
+        kelas: "Kelas V",
+        tahun_pelajaran: "2026/2027",
+        semester: "1 (Ganjil)",
+        ringkasan: {
+          juz30: "An-Naas s.d. Al-A'la",
+          jilid_mengaji: "Al-Qur'an / Tilawati Jilid 5",
+          keagamaan_lain: "Hafal Bacaan Sholat & Doa Setelah Sholat",
+          sholat_dhuha: "Sangat Disiplin & Mandiri (A)"
+        },
+        nilai_keagamaan: [
+          { aspek_id: "asp_ag_1", nama_aspek: "Tahfidz Al-Qur'an (Juz 30 / Juz 'Amma)", materi: "Surah An-Naas s.d. Al-A'la", nilai: 90, predikat: "A (Sangat Baik)" },
+          { aspek_id: "asp_ag_2", nama_aspek: "Aqidah", materi: "Makharijul huruf & mad tepat", nilai: 88, predikat: "B (Baik)" },
+          { aspek_id: "asp_ag_3", nama_aspek: "Fiqih", materi: "Gerakan & bacaan sholat tertib", nilai: 92, predikat: "A (Sangat Baik)" },
+          { aspek_id: "asp_ag_4", nama_aspek: "Tajwid", materi: "15 Doa harian & hadits adab", nilai: 90, predikat: "A (Sangat Baik)" },
+          { aspek_id: "asp_ag_5", nama_aspek: "Nahwu", materi: "", nilai: 90, predikat: "A (Sangat Baik)" },
+          { aspek_id: "asp_ag_6", nama_aspek: "Shorof", materi: "", nilai: 90, predikat: "A (Sangat Baik)" }
+        ],
+        nilai_karakter: [
+          { aspek_id: "asp_kr_1", nama_aspek: "Unggah-Ungguh Basa Jawa & Budaya Lamongan", materi: "Basa Krama Alus kepada guru/orang tua", nilai: 89, predikat: "B (Baik)" },
+          { aspek_id: "asp_kr_2", nama_aspek: "Adab Sopan Santun terhadap Guru & Orang Tua", materi: "5S (Senyum, Salam, Sapa, Sopan, Santun)", nilai: 94, predikat: "A (Sangat Baik)" },
+          { aspek_id: "asp_kr_3", nama_aspek: "Kepedulian Lingkungan & Budaya Adiwiyata", materi: "Disiplin kebersihan & pilah sampah", nilai: 90, predikat: "A (Sangat Baik)" },
+          { aspek_id: "asp_kr_4", nama_aspek: "Literasi, Numerasi & Kecakapan Digital Dasar", materi: "Membaca kritis & koding dasar", nilai: 88, predikat: "B (Baik)" }
+        ],
+        rata_rata: "90,10",
+        predikat_akhir: "A (Sangat Baik)",
+        catatan_wali: "Ananda ADINDA PUTRI AYUNITA menunjukkan perkembangan yang sangat membanggakan dalam hafalan Juz 'Amma, ketaatan beribadah sholat Dhuha berjamaah, serta memiliki unggah-ungguh dan adab sopan santun yang sangat baik di lingkungan sekolah."
+      }
+    ] : [];
+
+    const PREVIEW_CAPAIAN_KELAS = IS_PREVIEW ? [
+      {
+        id: "Kelas_V_2026_2027_1",
+        kelas: "Kelas V",
+        tahun_pelajaran: "2026/2027",
+        semester: "1 (Ganjil)",
+        ringkasan: {
+          juz30: "An-Naas s.d. Al-A'la",
+          jilid_mengaji: "Al-Qur'an / Tilawati Jilid 5",
+          keagamaan_lain: "Hafal Bacaan Sholat & Doa Setelah Sholat",
+          sholat_dhuha: "Sangat Disiplin & Mandiri (A)"
+        },
+        materi_map: {
+          asp_ag_1: "Surah An-Naas s.d. Al-A'la",
+          asp_ag_2: "Makharijul huruf & mad tepat",
+          asp_ag_3: "Gerakan & bacaan sholat tertib",
+          asp_ag_4: "15 Doa harian & hadits adab",
+          asp_ag_5: "Pengenalan isim & fi'il",
+          asp_ag_6: "Tashrif dasar",
+          asp_kr_1: "Basa Krama Alus kepada guru/orang tua",
+          asp_kr_2: "5S (Senyum, Salam, Sapa, Sopan, Santun)",
+          asp_kr_3: "Disiplin kebersihan & pilah sampah",
+          asp_kr_4: "Membaca kritis & koding dasar"
+        }
+      }
+    ] : [];
+
     const state = {
-      user: null,
+      user: null, // { role: 'admin' | 'wali' | 'siswa', name, email?, kelas?, siswaId? }
       loginTab: 'admin',
       activeMenu: 'dashboard',
       loading: false,
-      school: IS_PREVIEW ? { ...PREVIEW_DATA.school } : { ...DEFAULT_SCHOOL },
-      aspek: IS_PREVIEW ? [...PREVIEW_DATA.aspek] : [],
-      wali: IS_PREVIEW ? [...PREVIEW_DATA.wali] : [],
-      siswa: IS_PREVIEW ? [...PREVIEW_DATA.siswa] : [],
-      rapor: IS_PREVIEW ? [...PREVIEW_DATA.rapor] : [],
-      capaianKelas: IS_PREVIEW ? [...PREVIEW_DATA.capaianKelas] : [],
+      school: { ...DEFAULT_SCHOOL },
+      aspek: [...PREVIEW_ASPEK],
+      wali: [...PREVIEW_WALI],
+      siswa: [...PREVIEW_SISWA],
+      rapor: [...PREVIEW_RAPOR],
+      capaianKelas: [...PREVIEW_CAPAIAN_KELAS],
       capaianSelectedKelas: 'Kelas V',
-      filterKelas: 'Semua',
-      searchSiswa: '',
+      selectedSiswaId: PREVIEW_SISWA[0]?.id || '',
       selectedSiswaIds: [],
       selectedNilaiIds: [],
-      selectedSiswaId: '',
-      printPaper: 'paper-a4',
-      printMode: 'single',
+      filterKelas: 'Semua',
+      searchSiswa: '',
+      printPaper: 'paper-a4', // 'paper-a4' | 'paper-f4'
+      printMode: 'single',    // 'single' | 'batch'
       modalOpen: null,
       editTarget: null,
       quickAspekKat: null,
@@ -427,8 +433,72 @@
     };
 
     // =========================================================================
-    // 6. HELPER FUNCTIONS (PREDIKAT, FORMATTER, TOAST)
+    // 6. HELPER FUNCTIONS (PREDIKAT, FORMATTER, TOAST, FAVICON SYNC)
     // =========================================================================
+    const DEFAULT_FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23E11D48'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='46' fill='white'%3EeR%3C/text%3E%3C/svg%3E";
+    let lastAppliedFaviconUrl = null;
+
+    function syncFaviconAndTitle() {
+      const schoolName = (state.school?.nama_sekolah || 'Sekolah').trim();
+      const logoUrl = (state.school?.logo_url || '').trim();
+      document.title = `e-Rapor Kekhasan — ${schoolName}`;
+
+      if (lastAppliedFaviconUrl === logoUrl) return;
+      lastAppliedFaviconUrl = logoUrl;
+
+      const applyIcon = (iconHref, iconType = 'image/png') => {
+        let linkIcon = document.getElementById('dynamic-favicon');
+        if (!linkIcon) {
+          linkIcon = document.createElement('link');
+          linkIcon.id = 'dynamic-favicon';
+          linkIcon.rel = 'icon';
+          document.head.appendChild(linkIcon);
+        }
+        linkIcon.type = iconType;
+        linkIcon.href = iconHref;
+
+        const appleIcon = document.getElementById('dynamic-apple-icon');
+        if (appleIcon) appleIcon.href = iconHref;
+
+        const manifestLink = document.getElementById('dynamic-manifest');
+        if (manifestLink) {
+          const manifestObj = {
+            name: `e-Rapor Kekhasan ${schoolName}`,
+            short_name: 'e-Rapor',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#F8FAFC',
+            theme_color: '#E11D48',
+            icons: [{
+              src: iconHref,
+              sizes: '192x192',
+              type: iconType
+            }]
+          };
+          manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+        }
+      };
+
+      if (!logoUrl) {
+        applyIcon(DEFAULT_FAVICON_DATA_URI, 'image/svg+xml');
+        return;
+      }
+
+      // Validasi gambar logo sebelum dipasang ke Favicon agar aman jika URL rusak
+      const imgProbe = new Image();
+      imgProbe.onload = () => {
+        const lower = logoUrl.toLowerCase();
+        const mime = lower.endsWith('.svg') || lower.startsWith('data:image/svg')
+          ? 'image/svg+xml'
+          : (lower.endsWith('.jpg') || lower.endsWith('.jpeg') ? 'image/jpeg' : 'image/png');
+        applyIcon(logoUrl, mime);
+      };
+      imgProbe.onerror = () => {
+        applyIcon(DEFAULT_FAVICON_DATA_URI, 'image/svg+xml');
+      };
+      imgProbe.src = logoUrl;
+    }
+
     function showToast(message, type = 'success') {
       const id = Date.now() + Math.random();
       state.toasts.push({ id, message, type });
@@ -3267,6 +3337,7 @@
     }
 
     function render() {
+      syncFaviconAndTitle();
       const root = document.getElementById('erapor-root');
       root.innerHTML = state.user ? renderAppShell() : renderLoginView();
       if (window.lucide) {
